@@ -1,0 +1,6 @@
+*.pbf
+*.geojson
+*.meta
+release/
+tmp*/
+__pycache__/
