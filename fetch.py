@@ -6,7 +6,7 @@ sources=dict(AZ='asia/azerbaijan',AM='asia/armenia',BY='europe/belarus',KZ='asia
 def fetch(code):
     path=Path(code+'.osm.pbf')
     url='https://download.geofabrik.de/'+sources[code]+'/'+sources[code].split('/')[-1]+'-latest.osm.pbf'
-    cmd=['curl','-fsSL','--retry-all-errors','--retry','4','--connect-timeout','20']
+    cmd=['curl','-fsSL','--retry-all-errors','--retry','8','--connect-timeout','20']
     digest=subprocess.check_output(cmd+[url+'.md5']).decode().split()[0]
     if not path.exists():subprocess.run(cmd+[url,'-o',str(path)],check=True)
     with path.open('rb') as f:assert hashlib.file_digest(f,'md5').hexdigest()==digest,code

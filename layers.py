@@ -144,7 +144,11 @@ def build_layers(code):
         for layer,parts in saved.items():
             boxes=np.array([struct.unpack_from('>4i',p[0]) for p in parts])
             if len(boxes):trees[layer]=sh.STRtree(sh.box(*boxes.T))
+    built=[]
     for key,poly in areas(code[:2]):
-        if len(code)==2 or key==code:write(key,poly,trees)
+        if len(code)==2 or key==code:
+            write(key,poly,trees)
+            built.append(key)
+    assert built,code
 if __name__=='__main__':
     for code in sys.argv[1:]:build_layers(code)

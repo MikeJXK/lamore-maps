@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       test_only:
-        description: Build one country without publishing
+        description: Build Novosibirsk and Armenia without publishing
         type: boolean
         default: true
 permissions:
@@ -33,7 +33,7 @@ jobs:
         run: |
           set -eu
           if [ "$TEST_ONLY" = true ]; then
-            codes="AM"
+            codes="RU-NVS AM"
           else
             codes=$(python -c "import ru_fetch; print(*(['AZ','AM','BY','KZ','KG','MD','TJ','TM','UZ'] + sorted(ru_fetch.sources))[int('$SHARD')::8])")
           fi
