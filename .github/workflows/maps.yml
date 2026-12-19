@@ -9,10 +9,13 @@ on:
         type: boolean
         default: true
 permissions:
-  contents: write
+  contents: read
 concurrency: maps-build
 jobs:
   roads:
+    strategy:
+      matrix:
+        shard: ${{ fromJSON(inputs.test_only && '[0]' || '[0,1,2,3,4,5,6,7]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -23,24 +26,54 @@ jobs:
         with:
           python-version: '3.13'
       - run: pip install 'osmium>=4.0,<5' 'shapely>=2.1,<3' numpy requests
-      - name: Build road packages
+      - name: Build regional packages
         env:
           TEST_ONLY: ${{ inputs.test_only }}
+          SHARD: ${{ matrix.shard }}
         run: |
           set -eu
-          countries="RU AZ AM BY KZ KG MD TJ TM UZ"
-          if [ "$TEST_ONLY" = true ]; then countries="AM"; else sudo apt-get update -qq && sudo apt-get install -y osmium-tool; fi
-          for code in $countries; do
-            python fetch.py "$code"
-            if [ "$code" = RU ]; then
-              osmium tags-filter RU.osm.pbf w/highway -o roads.osm.pbf
-              mv roads.osm.pbf RU.osm.pbf
-            fi
+          if [ "$TEST_ONLY" = true ]; then
+            codes="AM"
+          else
+            codes=$(python -c "import ru_fetch; print(*(['AZ','AM','BY','KZ','KG','MD','TJ','TM','UZ'] + sorted(ru_fetch.sources))[int('$SHARD')::8])")
+          fi
+          for code in $codes; do
+            if [[ "$code" == RU-* ]]; then python ru_fetch.py "$code"; else python fetch.py "$code"; fi
             python build.py "$code"
+            python layers.py "$code"
             rm "$code.osm.pbf"
           done
-      - name: Verify and publish
+          python -c "import publish; from pathlib import Path; [publish.combine(p) for p in Path('release').glob('*.roads')]"
+      - uses: actions/upload-artifact@v4
         if: github.event_name == 'schedule' || inputs.test_only == false
+        with:
+          name: regions-${{ matrix.shard }}
+          path: |
+            release/*.roads
+            release/*.info
+            release/*.land
+          retention-days: 1
+          compression-level: 0
+  publish:
+    needs: roads
+    if: github.event_name == 'schedule' || inputs.test_only == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: pip install requests
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: regions-*
+          merge-multiple: true
+          path: release
+      - name: Verify and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: python publish.py "$(date -u +%Y%m%d)"

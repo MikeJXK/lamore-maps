@@ -77,7 +77,8 @@ def build(code):
     tree=sh.STRtree(sh.box(*np.array([b[0] for b in blocks]).T))
     out=Path('release')
     out.mkdir(exist_ok=True)
-    for key,poly in areas(code):
+    for key,poly in areas(code[:2]):
+        if len(code)>2 and key!=code:continue
         ids=sorted(tree.query(poly,predicate='dwithin',distance=5000))
         assert ids,key
         data=struct.pack('>4sI',b'NSO1',len(ids))+b''.join(blocks[i][1] for i in ids)+b''.join(blocks[i][2] for i in ids)
